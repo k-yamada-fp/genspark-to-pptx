@@ -1,0 +1,9 @@
+{
+  "name": "genspark-to-pptx",
+  "version": "1.0.0",
+  "description": "Genspark HTML → 編集可能PPTX変換ツール",
+  "dependencies": {
+    "node-html-parser": "^6.1.13",
+    "pptxgenjs": "^3.12.0"
+  }
+}

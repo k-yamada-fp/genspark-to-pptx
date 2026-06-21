@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Genspark → PPTX 変換</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #1a2744; --navy-light: #253460;
+    --gold: #c9973a; --gold-light: #e8b94f;
+    --bg: #f5f6fa; --surface: #ffffff;
+    --border: #e2e5ef; --text: #1a2744;
+    --text-muted: #6b7a99; --text-hint: #9ba8c0;
+    --green: #2d7a5a; --red: #a33030; --blue: #1a5fa5;
+    --radius: 10px; --radius-sm: 6px;
+  }
+  body {
+    font-family: 'Helvetica Neue', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; padding: 2.5rem 1rem 4rem;
+  }
+  header { text-align: center; margin-bottom: 2.5rem; }
+  header .badge {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--gold); border: 1px solid var(--gold);
+    border-radius: 20px; padding: 3px 14px; margin-bottom: 1rem;
+  }
+  header h1 { font-size: 28px; font-weight: 700; color: var(--navy); letter-spacing: -0.02em; }
+  header h1 span { color: var(--gold); }
+  header p { font-size: 14px; color: var(--text-muted); margin-top: 0.5rem; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1.5rem;
+    width: 100%; max-width: 640px;
+  }
+  .drop-zone {
+    border: 2px dashed var(--border); border-radius: var(--radius);
+    padding: 2.5rem 1.5rem; text-align: center; cursor: pointer;
+    background: var(--bg); position: relative; transition: background 0.15s, border-color 0.15s;
+  }
+  .drop-zone:hover, .drop-zone.drag-over { background: #eef1fb; border-color: var(--navy-light); }
+  .drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .drop-icon { font-size: 36px; color: var(--text-hint); margin-bottom: 0.75rem; display: block; }
+  .drop-label { font-size: 14px; color: var(--text-muted); }
+  .drop-label strong { color: var(--navy); font-weight: 600; }
+  .drop-hint { font-size: 12px; color: var(--text-hint); margin-top: 5px; }
+
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 1.5rem 0 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);
+  }
+  .section-header .label { font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  .section-header .hint { font-size: 11px; color: var(--text-hint); display: flex; align-items: center; gap: 4px; }
+
+  .file-list { display: flex; flex-direction: column; gap: 8px; }
+  .file-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 0.75rem 0.875rem;
+    display: flex; align-items: center; gap: 10px;
+    transition: box-shadow 0.15s, opacity 0.15s, border-color 0.15s;
+    user-select: none;
+  }
+  .file-card.dragging { opacity: 0.38; }
+  .file-card.drag-target { border-color: var(--navy); box-shadow: 0 0 0 2px #1a274422; }
+  .handle { color: var(--text-hint); font-size: 16px; cursor: grab; flex-shrink: 0; padding: 2px; }
+  .handle:active { cursor: grabbing; }
+  .seq { font-size: 11px; color: var(--text-hint); min-width: 16px; text-align: center; flex-shrink: 0; font-weight: 600; }
+  .file-icon { font-size: 18px; color: var(--text-hint); flex-shrink: 0; }
+  .file-info { flex: 1; min-width: 0; }
+  .file-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-meta { font-size: 11px; color: var(--text-hint); margin-top: 1px; }
+  .file-status { font-size: 11px; margin-top: 3px; font-weight: 600; }
+  .s-wait { color: var(--text-hint); }
+  .s-conv { color: var(--blue); }
+  .s-done { color: var(--green); }
+  .s-err  { color: var(--red); }
+  .progress-bar { height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 5px; }
+  .progress-fill { height: 100%; width: 0%; background: var(--navy); border-radius: 2px; transition: width 0.4s; }
+
+  .btn-dl {
+    font-size: 12px; font-weight: 700; padding: 6px 14px;
+    border: none; border-radius: var(--radius-sm);
+    background: var(--gold); color: #fff; cursor: pointer;
+    white-space: nowrap; display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+    transition: background 0.12s, transform 0.1s;
+    box-shadow: 0 2px 6px #c9973a44;
+  }
+  .btn-dl:hover { background: var(--gold-light); transform: translateY(-1px); }
+  .btn-dl:disabled { background: var(--border); color: var(--text-hint); cursor: not-allowed; box-shadow: none; transform: none; font-weight: 500; }
+  .btn-rm { background: none; border: none; cursor: pointer; color: var(--text-hint); font-size: 14px; padding: 4px; line-height: 1; flex-shrink: 0; }
+  .btn-rm:hover { color: var(--red); }
+
+  .actions { margin-top: 1.25rem; display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-primary {
+    padding: 9px 20px; border: none; border-radius: var(--radius-sm);
+    background: var(--navy); color: #fff; font-size: 13px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; gap: 7px; transition: background 0.12s;
+  }
+  .btn-primary:hover { background: var(--navy-light); }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-secondary {
+    padding: 9px 20px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500;
+    cursor: pointer; display: flex; align-items: center; gap: 7px; transition: background 0.12s;
+  }
+  .btn-secondary:hover { background: var(--bg); }
+  .btn-zip {
+    padding: 9px 20px; border: none; border-radius: var(--radius-sm);
+    background: var(--gold); color: #fff; font-size: 13px; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; gap: 7px;
+    transition: background 0.12s; box-shadow: 0 2px 6px #c9973a44;
+  }
+  .btn-zip:hover { background: var(--gold-light); }
+
+  footer { margin-top: 2rem; font-size: 11px; color: var(--text-hint); text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">Netlify Tool</div>
+  <h1>Genspark <span>→</span> PPTX</h1>
+  <p>Gensparkスライド（HTML）を編集可能なPPTXに変換します。複数ファイル・ドラッグ並び替え対応。</p>
+</header>
+
+<div class="card">
+  <div class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" multiple accept=".html,.htm">
+    <span class="drop-icon"><i class="ti ti-file-type-html"></i></span>
+    <p class="drop-label">ここにドロップ、または<strong>クリックして選択</strong></p>
+    <p class="drop-hint">.html / .htm（複数可）</p>
+  </div>
+
+  <div id="listWrap" style="display:none">
+    <div class="section-header">
+      <span class="label" id="fileCount"></span>
+      <span class="hint"><i class="ti ti-drag-drop"></i> ドラッグで順番変更</span>
+    </div>
+    <div class="file-list" id="fileList"></div>
+    <div class="actions">
+      <button class="btn-primary" id="btnAll"><i class="ti ti-presentation"></i> すべて変換</button>
+      <button class="btn-zip" id="btnZip" style="display:none"><i class="ti ti-package"></i> ZIPでまとめてDL</button>
+      <button class="btn-secondary" id="btnClear"><i class="ti ti-trash"></i> クリア</button>
+    </div>
+  </div>
+</div>
+
+<footer>Netlify Functions で変換 · ファイルは変換後すぐに破棄されます</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const state = { files: [], pptxs: {} };
+
+const dz      = document.getElementById('dropZone');
+const fi      = document.getElementById('fileInput');
+const fl      = document.getElementById('fileList');
+const lw      = document.getElementById('listWrap');
+const btnAll  = document.getElementById('btnAll');
+const btnZip  = document.getElementById('btnZip');
+const btnClear = document.getElementById('btnClear');
+
+// API エンドポイント（同一サイトの Netlify Function）
+const API = '/.netlify/functions/convert';
+
+fi.addEventListener('change', e => addFiles(Array.from(e.target.files)));
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  addFiles(Array.from(e.dataTransfer.files).filter(f => /\.html?$/i.test(f.name)));
+});
+
+function addFiles(nf) {
+  nf.forEach(f => { if (!state.files.find(x => x.name === f.name && x.size === f.size)) state.files.push(f); });
+  render();
+}
+
+function fmt(b) { return b < 1024 ? b + ' B' : b < 1048576 ? (b/1024).toFixed(1) + ' KB' : (b/1048576).toFixed(1) + ' MB'; }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c])); }
+
+function render() {
+  const count = state.files.length;
+  lw.style.display = count ? 'block' : 'none';
+  document.getElementById('fileCount').textContent = count + ' ファイル';
+  fl.innerHTML = '';
+  state.files.forEach((f, i) => {
+    const done = state.pptxs[i];
+    const card = document.createElement('div');
+    card.className = 'file-card';
+    card.dataset.idx = i;
+    card.draggable = true;
+    card.innerHTML = `
+      <i class="ti ti-grip-vertical handle"></i>
+      <span class="seq">${i + 1}</span>
+      <i class="ti ti-file-type-html file-icon"></i>
+      <div class="file-info">
+        <div class="file-name">${esc(f.name)}</div>
+        <div class="file-meta">${fmt(f.size)}</div>
+        <div class="file-status ${done ? 's-done' : 's-wait'}" id="st-${i}">${done ? '✓ 変換完了' : '待機中'}</div>
+        <div class="progress-bar"><div class="progress-fill" id="pr-${i}" style="width:${done ? 100 : 0}%"></div></div>
+      </div>
+      <button class="btn-dl" id="dl-${i}" ${done ? '' : 'disabled'} onclick="dlPptx(${i})">
+        <i class="ti ti-download"></i> DL
+      </button>
+      <button class="btn-rm" onclick="rmFile(${i})"><i class="ti ti-x"></i></button>
+    `;
+    setupDrag(card);
+    fl.appendChild(card);
+  });
+  btnZip.style.display = Object.keys(state.pptxs).length > 1 ? 'flex' : 'none';
+}
+
+// ---- ドラッグ並び替え ----
+let dragSrc = null;
+function setupDrag(card) {
+  card.addEventListener('dragstart', e => { dragSrc = card; card.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+  card.addEventListener('dragend', () => { card.classList.remove('dragging'); document.querySelectorAll('.file-card').forEach(c => c.classList.remove('drag-target')); dragSrc = null; });
+  card.addEventListener('dragover', e => { e.preventDefault(); if (dragSrc && dragSrc !== card) card.classList.add('drag-target'); });
+  card.addEventListener('dragleave', () => card.classList.remove('drag-target'));
+  card.addEventListener('drop', e => {
+    e.preventDefault(); card.classList.remove('drag-target');
+    if (!dragSrc || dragSrc === card) return;
+    const from = parseInt(dragSrc.dataset.idx);
+    const to   = parseInt(card.dataset.idx);
+    const [moved] = state.files.splice(from, 1);
+    state.files.splice(to, 0, moved);
+    const oldP = { ...state.pptxs };
+    const newP = {};
+    Object.keys(oldP).forEach(k => {
+      const ki = parseInt(k);
+      let ni = ki;
+      if (ki === from) ni = to;
+      else if (from < to && ki > from && ki <= to) ni = ki - 1;
+      else if (from > to && ki >= to && ki < from) ni = ki + 1;
+      newP[ni] = oldP[k];
+    });
+    state.pptxs = newP;
+    render();
+  });
+}
+
+function rmFile(i) {
+  state.files.splice(i, 1);
+  const nb = {};
+  Object.keys(state.pptxs).forEach(k => {
+    const ki = parseInt(k);
+    if (ki < i) nb[ki] = state.pptxs[k];
+    else if (ki > i) nb[ki-1] = state.pptxs[k];
+  });
+  state.pptxs = nb;
+  render();
+}
+
+function setSt(i, msg, cls) { const el = document.getElementById('st-'+i); if (el) { el.textContent = msg; el.className = 'file-status '+cls; } }
+function setPr(i, v) { const el = document.getElementById('pr-'+i); if (el) el.style.width = v+'%'; }
+
+// ---- 変換 ----
+async function convertOne(file, i) {
+  setSt(i, 'サーバーに送信中...', 's-conv'); setPr(i, 20);
+
+  const html = await file.text();
+  setPr(i, 40);
+
+  const res = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ html, filename: file.name }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(err.error || 'サーバーエラー');
+  }
+
+  setPr(i, 75);
+  const data = await res.json();
+  const bytes = Uint8Array.from(atob(data.pptx), c => c.charCodeAt(0));
+  state.pptxs[i] = { blob: new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }), name: data.filename };
+
+  setPr(i, 100);
+  setSt(i, '✓ 変換完了', 's-done');
+  const dlBtn = document.getElementById('dl-'+i);
+  if (dlBtn) dlBtn.disabled = false;
+  btnZip.style.display = Object.keys(state.pptxs).length > 1 ? 'flex' : 'none';
+}
+
+btnAll.addEventListener('click', async () => {
+  btnAll.disabled = true;
+  for (let i = 0; i < state.files.length; i++) {
+    if (!state.pptxs[i]) {
+      try { await convertOne(state.files[i], i); }
+      catch (e) { setSt(i, 'エラー: ' + e.message, 's-err'); console.error(e); }
+    }
+  }
+  btnAll.disabled = false;
+});
+
+function dlPptx(i) {
+  const e = state.pptxs[i]; if (!e) return;
+  const url = URL.createObjectURL(e.blob);
+  const a = document.createElement('a'); a.href = url; a.download = e.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+btnZip.addEventListener('click', async () => {
+  const zip = new JSZip();
+  state.files.forEach((f, i) => { if (state.pptxs[i]) zip.file(state.pptxs[i].name, state.pptxs[i].blob); });
+  const zb = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(zb);
+  const a = document.createElement('a'); a.href = url; a.download = 'converted_pptx.zip'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+btnClear.addEventListener('click', () => {
+  state.files.length = 0; state.pptxs = {}; render(); fi.value = '';
+});
+</script>
+</body>
+</html>
